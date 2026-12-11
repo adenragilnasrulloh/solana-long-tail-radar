@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Long-Tail Radar — CoinGecko Analytics</title>
+<meta name="description" content="Read-only analytics dashboard for Solana long-tail tokens, powered by CoinGecko data. Indonesian + English.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='none' stroke='%2314f195' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='10' fill='%239945ff'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="#14f195" stroke-width="7"/><circle cx="50" cy="50" r="30" fill="none" stroke="#9945ff" stroke-width="4" opacity=".65"/><circle cx="68" cy="34" r="8" fill="#14f195"/><circle cx="50" cy="50" r="6" fill="#e8f6ef"/></svg>
+    <div>
+      <h1>Solana Long-Tail Radar</h1>
+      <p data-i18n="tagline">Analitik token long-tail Solana dari data CoinGecko — baca-saja, tanpa signing.</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="langToggle" class="btn ghost" type="button">EN</button>
+    <button id="refreshBtn" class="btn" type="button" data-i18n="refresh">Muat ulang data</button>
+  </div>
+</header>
+
+<section class="panel key-panel">
+  <div>
+    <label for="apiKey" data-i18n="keyLabel">CoinGecko API key (opsional, milikmu sendiri)</label>
+    <p class="hint" data-i18n="keyHint">Key hanya dipakai di browser ini untuk request CoinGecko dan tidak pernah disimpan atau dikirim ke server kami. Tanpa key, endpoint publik dipakai dan bisa kena rate-limit.</p>
+  </div>
+  <div class="key-row">
+    <input id="apiKey" type="password" autocomplete="off" placeholder="CG-…" aria-label="CoinGecko API key">
+    <select id="keyPlan" aria-label="API plan">
+      <option value="demo">Demo</option>
+      <option value="pro">Pro / Analyst</option>
+    </select>
+    <button id="applyKey" class="btn" type="button" data-i18n="apply">Pakai</button>
+  </div>
+</section>
+
+<div id="statusBar" class="status" role="status"></div>
+
+<section class="stats" id="stats"></section>
+
+<main class="grid">
+  <section class="panel span2">
+    <div class="panel-head">
+      <h2 data-i18n="marketTitle">Pasar token Solana</h2>
+      <div class="controls">
+        <input id="search" type="search" data-i18n-ph="searchPh" placeholder="Cari nama / simbol…">
+        <select id="filter">
+          <option value="all" data-i18n="fAll">Semua</option>
+          <option value="gainers" data-i18n="fGainers">Naik 24j</option>
+          <option value="losers" data-i18n="fLosers">Turun 24j</option>
+          <option value="anomaly" data-i18n="fAnomaly">Anomali volume tinggi</option>
+          <option value="longtail" data-i18n="fLongtail">Long-tail (mcap &lt; $50jt)</option>
+        </select>
+        <select id="sort">
+          <option value="volume" data-i18n="sVolume">Urut: Volume</option>
+          <option value="anomaly" data-i18n="sAnomaly">Urut: Skor anomali</option>
+          <option value="change" data-i18n="sChange">Urut: Perubahan 24j</option>
+          <option value="mcap" data-i18n="sMcap">Urut: Market cap</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>#</th><th data-i18n="thToken">Token</th><th data-i18n="thPrice">Harga</th>
+          <th>24h %</th><th>7d %</th><th data-i18n="thVolume">Volume 24j</th>
+          <th>Market cap</th><th data-i18n="thAnomaly">Skor anomali</th>
+        </tr></thead>
+        <tbody id="tokenRows"></tbody>
+      </table>
+    </div>
+    <p class="hint" data-i18n="anomalyHint">Skor anomali = kombinasi rasio volume/market-cap dan besarnya gerak 24 jam. Skor tinggi berarti aktivitas tidak biasa — bukan sinyal beli.</p>
+  </section>
+
+  <aside class="col">
+    <section class="panel">
+      <h2 data-i18n="trendingTitle">Trending di CoinGecko</h2>
+      <ul id="trendingList" class="mini-list"></ul>
+    </section>
+    <section class="panel">
+      <h2 data-i18n="narrativeTitle">Panas narasi (heuristik)</h2>
+      <div id="narratives"></div>
+      <p class="hint" data-i18n="narrativeHint">Segmen ditebak dari kata kunci nama token; angka = rata-rata perubahan 24 jam dan total volume segmen.</p>
+    </section>
+    <section class="panel">
+      <h2 data-i18n="moversTitle">Penggerak terbesar 24j</h2>
+      <div id="movers"></div>
+    </section>
+  </aside>
+</main>
+
+<section class="panel wallet">
+  <h2 data-i18n="walletTitle">Cek wallet Solana (read-only)</h2>
+  <p class="hint" data-i18n="walletHint">Tempel alamat publik Solana. Kami membaca token account dan delegate lewat RPC publik — tidak pernah meminta seed phrase, private key, atau tanda tangan.</p>
+  <div class="key-row">
+    <input id="walletAddr" type="text" autocomplete="off" spellcheck="false" placeholder="Alamat Solana publik (base58)…" data-i18n-ph="walletPh">
+    <button id="walletBtn" class="btn" type="button" data-i18n="walletBtn">Cek wallet</button>
+  </div>
+  <div id="walletResult"></div>
+</section>
+
+<footer>
+  <p><span data-i18n="footerData">Data pasar:</span> <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> · <span data-i18n="footerRpc">Data wallet: RPC publik Solana</span> · MIT · <span data-i18n="footerNote">Bukan nasihat keuangan.</span></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
