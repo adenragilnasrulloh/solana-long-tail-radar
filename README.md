@@ -60,24 +60,21 @@ logged, or hardcoded in this repository.
 No build step, no dependencies — vanilla HTML/CSS/JS.
 
 ```bash
-cd app
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static file server works (`npx serve app`, etc.). Opening
-`app/index.html` directly from disk also works in most browsers, but a
+Any static file server works (`npx serve .`, etc.). Opening
+`index.html` directly from disk also works in most browsers, but a
 local server is recommended so fetch/CORS behavior matches production.
 
 ## Project structure
 
 ```
-app/
-  index.html   # layout + i18n hooks
-  styles.css   # dark radar theme, responsive
-  app.js       # CoinGecko + Solana RPC data layer, rendering, i18n (id/en)
+index.html   # layout + i18n hooks
+styles.css   # dark radar theme, responsive
+app.js       # CoinGecko + Solana RPC data layer, rendering, i18n (id/en)
 README.md
-PLAN.md        # hackathon plan notes
 ```
 
 ## Disclosure
