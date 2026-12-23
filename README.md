@@ -26,8 +26,14 @@ signature, and it never sends transactions.
   its SPL / Token-2022 token accounts, flag active delegates (a common
   approval-risk surface), show the SOL balance, and estimate USD value
   per holding via CoinGecko token prices.
-- **Indonesian + English UI** with a one-click language toggle, built
-  for Indonesian Solana users who are underserved by English-only tools.
+- **English-first UI with Indonesian toggle** — opens in English, one
+  click switches the whole dashboard to Indonesian for Indonesian
+  Solana users who are underserved by English-only tools.
+- **CSV export** — download the currently visible tokens (respecting
+  the active search, filter and sort) with price, 24h/7d change,
+  volume, market cap and anomaly score. Each row is labelled
+  `coingecko_live` or `demo` so exported demo data can never be
+  mistaken for live prices.
 - **Graceful degradation** — if CoinGecko is unreachable or
   rate-limited, the dashboard shows clearly labelled demo data instead
   of a blank page, and tells you how to fix it (add your own API key).
