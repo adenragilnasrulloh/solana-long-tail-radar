@@ -14,6 +14,7 @@ const I18N = {
     fAnomaly: "Anomali volume tinggi", fLongtail: "Long-tail (mcap < $50jt)",
     sVolume: "Urut: Volume", sAnomaly: "Urut: Skor anomali",
     sChange: "Urut: Perubahan 24j", sMcap: "Urut: Market cap",
+    exportCsv: "Ekspor CSV",
     thToken: "Token", thPrice: "Harga", thVolume: "Volume 24j", thAnomaly: "Skor anomali",
     anomalyHint: "Skor anomali = kombinasi rasio volume/market-cap dan besarnya gerak 24 jam. Skor tinggi berarti aktivitas tidak biasa — bukan sinyal beli.",
     trendingTitle: "Trending di CoinGecko",
@@ -55,6 +56,7 @@ const I18N = {
     fAnomaly: "High volume anomaly", fLongtail: "Long-tail (mcap < $50M)",
     sVolume: "Sort: Volume", sAnomaly: "Sort: Anomaly score",
     sChange: "Sort: 24h change", sMcap: "Sort: Market cap",
+    exportCsv: "Export CSV",
     thToken: "Token", thPrice: "Price", thVolume: "Volume 24h", thAnomaly: "Anomaly score",
     anomalyHint: "Anomaly score combines the volume/market-cap ratio with the size of the 24h move. A high score means unusual activity — not a buy signal.",
     trendingTitle: "Trending on CoinGecko",
@@ -88,7 +90,7 @@ const I18N = {
   },
 };
 
-let lang = "id";
+let lang = "en";
 let tokens = [];
 let usingDemo = false;
 const $ = (id) => document.getElementById(id);
@@ -335,6 +337,30 @@ async function checkWallet() {
   }
 }
 
+/* ---- CSV export of the currently visible (filtered/sorted) tokens ---- */
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function exportCsv() {
+  const rows = visibleTokens();
+  const header = ["rank", "id", "symbol", "name", "price_usd", "change_24h_pct",
+    "change_7d_pct", "volume_24h_usd", "market_cap_usd", "anomaly_score", "data_source"];
+  const lines = [header.join(",")].concat(rows.map((x, i) => [
+    i + 1, x.id, (x.symbol || "").toUpperCase(), x.name, x.current_price,
+    x.price_change_percentage_24h_in_currency, x.price_change_percentage_7d_in_currency,
+    x.total_volume, x.market_cap, x._score, usingDemo ? "demo" : "coingecko_live",
+  ].map(csvCell).join(",")));
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "solana-long-tail-radar-" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 /* ---- Wiring ---- */
 function applyLang() {
   document.documentElement.lang = lang;
@@ -352,6 +378,7 @@ $("refreshBtn").addEventListener("click", loadMarket);
 $("applyKey").addEventListener("click", loadMarket);
 ["search", "filter", "sort"].forEach((id) =>
   $(id).addEventListener("input", renderTable));
+$("exportBtn").addEventListener("click", exportCsv);
 $("walletBtn").addEventListener("click", checkWallet);
 $("walletAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") checkWallet(); });
 
