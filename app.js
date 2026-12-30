@@ -11,11 +11,12 @@ const I18N = {
     keyHint: "Key hanya dipakai di browser ini untuk request CoinGecko dan tidak pernah disimpan atau dikirim ke server kami. Tanpa key, endpoint publik dipakai dan bisa kena rate-limit.",
     marketTitle: "Pasar token Solana", searchPh: "Cari nama / simbol…",
     fAll: "Semua", fGainers: "Naik 24j", fLosers: "Turun 24j",
-    fAnomaly: "Anomali volume tinggi", fLongtail: "Long-tail (mcap < $50jt)",
+    fAnomaly: "Anomali volume tinggi", fLongtail: "Long-tail (mcap < $50jt)", fWatchlist: "★ Watchlist saya",
     sVolume: "Urut: Volume", sAnomaly: "Urut: Skor anomali",
     sChange: "Urut: Perubahan 24j", sMcap: "Urut: Market cap",
     exportCsv: "Ekspor CSV",
-    thToken: "Token", thPrice: "Harga", thVolume: "Volume 24j", thAnomaly: "Skor anomali",
+    thToken: "Token", thPrice: "Harga", thVolume: "Volume 24j", thAnomaly: "Skor anomali", thTrend: "Tren 7 hari",
+    watchAdd: "Tambah ke watchlist", watchRemove: "Hapus dari watchlist", statWatch: "Di watchlist",
     anomalyHint: "Skor anomali = kombinasi rasio volume/market-cap dan besarnya gerak 24 jam. Skor tinggi berarti aktivitas tidak biasa — bukan sinyal beli.",
     trendingTitle: "Trending di CoinGecko",
     narrativeTitle: "Panas narasi (heuristik)",
@@ -53,11 +54,12 @@ const I18N = {
     keyHint: "Your key is used only in this browser for CoinGecko requests and is never stored or sent to our server. Without a key, public endpoints are used and may hit rate limits.",
     marketTitle: "Solana token market", searchPh: "Search name / symbol…",
     fAll: "All", fGainers: "Up 24h", fLosers: "Down 24h",
-    fAnomaly: "High volume anomaly", fLongtail: "Long-tail (mcap < $50M)",
+    fAnomaly: "High volume anomaly", fLongtail: "Long-tail (mcap < $50M)", fWatchlist: "★ My watchlist",
     sVolume: "Sort: Volume", sAnomaly: "Sort: Anomaly score",
     sChange: "Sort: 24h change", sMcap: "Sort: Market cap",
     exportCsv: "Export CSV",
-    thToken: "Token", thPrice: "Price", thVolume: "Volume 24h", thAnomaly: "Anomaly score",
+    thToken: "Token", thPrice: "Price", thVolume: "Volume 24h", thAnomaly: "Anomaly score", thTrend: "7-day trend",
+    watchAdd: "Add to watchlist", watchRemove: "Remove from watchlist", statWatch: "On your watchlist",
     anomalyHint: "Anomaly score combines the volume/market-cap ratio with the size of the 24h move. A high score means unusual activity — not a buy signal.",
     trendingTitle: "Trending on CoinGecko",
     narrativeTitle: "Narrative heat (heuristic)",
@@ -93,6 +95,9 @@ const I18N = {
 let lang = "en";
 let tokens = [];
 let usingDemo = false;
+/* Watchlist: token ids starred by this visitor, kept only in their browser. */
+const watchlist = new Set(JSON.parse(localStorage.getItem("slr-watchlist") || "[]"));
+function saveWatchlist() { localStorage.setItem("slr-watchlist", JSON.stringify([...watchlist])); }
 const $ = (id) => document.getElementById(id);
 const t = () => I18N[lang];
 
@@ -109,6 +114,8 @@ const DEMO = [
   price_change_percentage_24h_in_currency: c24,
   price_change_percentage_7d_in_currency: c7,
   total_volume: vol, market_cap: mcap, market_cap_rank: i + 1, image: "",
+  sparkline_in_7d: { price: Array.from({length: 28}, (_, k) =>
+    price * (1 - c7 / 100 * (1 - k / 27)) * (1 + 0.012 * Math.sin(k * 1.7 + i))) },
 }));
 
 function cgBase() {
@@ -160,7 +167,7 @@ function renderStats() {
   const hot = tokens.filter((x) => x._score >= 70).length;
   $("stats").innerHTML = [
     [tokens.length, t().statTokens], [fmtUsd(vol), t().statVolume],
-    [fmtUsd(mcap), t().statMcap], [hot, t().statAnomaly],
+    [fmtUsd(mcap), t().statMcap], [hot, t().statAnomaly], [watchlist.size, t().statWatch],
   ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
 }
 
@@ -173,25 +180,36 @@ function visibleTokens() {
       (f === "gainers" && (x.price_change_percentage_24h_in_currency ?? 0) > 0) ||
       (f === "losers" && (x.price_change_percentage_24h_in_currency ?? 0) < 0) ||
       (f === "anomaly" && x._score >= 55) ||
-      (f === "longtail" && (x.market_cap ?? Infinity) < 5e7)));
+      (f === "longtail" && (x.market_cap ?? Infinity) < 5e7) ||
+      (f === "watchlist" && watchlist.has(x.id))));
   const key = { volume: "total_volume", mcap: "market_cap",
     change: "price_change_percentage_24h_in_currency", anomaly: "_score" }[s];
   return rows.sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity)).slice(0, 100);
 }
 
+function sparklineSvg(x) {
+  const pts = (x.sparkline_in_7d?.price || []).filter((v) => isFinite(v) && v > 0);
+  if (pts.length < 2) return "—";
+  const min = Math.min(...pts), max = Math.max(...pts), span = (max - min) || 1;
+  const step = 96 / (pts.length - 1);
+  const line = pts.map((v, i) => `${(i * step).toFixed(1)},${(30 - 26 * (v - min) / span).toFixed(1)}`).join(" ");
+  const cls = pts[pts.length - 1] >= pts[0] ? "spark up-line" : "spark down-line";
+  return `<svg class="${cls}" viewBox="0 0 96 32" width="96" height="32" role="img" aria-label="7-day price trend"><polyline points="${line}" fill="none" stroke-width="2"/></svg>`;
+}
 function renderTable() {
   const rows = visibleTokens();
   $("tokenRows").innerHTML = rows.length ? rows.map((x, i) => {
     const badge = x._score >= 70 ? "hot" : x._score >= 45 ? "warm" : "calm";
+    const starred = watchlist.has(x.id);
     return `<tr><td>${i + 1}</td>
-      <td><div class="token">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ""}
+      <td><div class="token"><button type="button" class="star${starred ? " on" : ""}" data-star="${esc(x.id)}" aria-pressed="${starred}" title="${starred ? t().watchRemove : t().watchAdd}">${starred ? "★" : "☆"}</button>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ""}
         <span>${esc(x.name)} <small>${esc(x.symbol)}</small></span></div></td>
       <td>${fmtPrice(x.current_price)}</td>
       ${pct(x.price_change_percentage_24h_in_currency)}
       ${pct(x.price_change_percentage_7d_in_currency)}
-      <td>${fmtUsd(x.total_volume)}</td><td>${fmtUsd(x.market_cap)}</td>
+      <td>${fmtUsd(x.total_volume)}</td><td>${fmtUsd(x.market_cap)}</td><td>${sparklineSvg(x)}</td>
       <td><span class="badge ${badge}">${x._score}</span></td></tr>`;
-  }).join("") : `<tr><td colspan="8" class="empty">${t().empty}</td></tr>`;
+  }).join("") : `<tr><td colspan="9" class="empty">${t().empty}</td></tr>`;
 }
 
 const SEGMENTS = [
@@ -254,7 +272,7 @@ async function loadMarket() {
   setStatus(t().loading);
   try {
     const data = await cg("/coins/markets?vs_currency=usd&category=solana-ecosystem" +
-      "&order=volume_desc&per_page=100&page=1&sparkline=false" +
+      "&order=volume_desc&per_page=100&page=1&sparkline=true" +
       "&price_change_percentage=24h,7d");
     if (!Array.isArray(data) || !data.length) throw new Error("empty");
     tokens = data; usingDemo = false;
@@ -345,11 +363,11 @@ function csvCell(v) {
 function exportCsv() {
   const rows = visibleTokens();
   const header = ["rank", "id", "symbol", "name", "price_usd", "change_24h_pct",
-    "change_7d_pct", "volume_24h_usd", "market_cap_usd", "anomaly_score", "data_source"];
+    "change_7d_pct", "volume_24h_usd", "market_cap_usd", "anomaly_score", "watchlisted", "data_source"];
   const lines = [header.join(",")].concat(rows.map((x, i) => [
     i + 1, x.id, (x.symbol || "").toUpperCase(), x.name, x.current_price,
     x.price_change_percentage_24h_in_currency, x.price_change_percentage_7d_in_currency,
-    x.total_volume, x.market_cap, x._score, usingDemo ? "demo" : "coingecko_live",
+    x.total_volume, x.market_cap, x._score, watchlist.has(x.id) ? "yes" : "no", usingDemo ? "demo" : "coingecko_live",
   ].map(csvCell).join(",")));
   const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -379,6 +397,13 @@ $("applyKey").addEventListener("click", loadMarket);
 ["search", "filter", "sort"].forEach((id) =>
   $(id).addEventListener("input", renderTable));
 $("exportBtn").addEventListener("click", exportCsv);
+$("tokenRows").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-star]");
+  if (!btn) return;
+  const id = btn.dataset.star;
+  watchlist.has(id) ? watchlist.delete(id) : watchlist.add(id);
+  saveWatchlist(); renderStats(); renderTable();
+});
 $("walletBtn").addEventListener("click", checkWallet);
 $("walletAddr").addEventListener("keydown", (e) => { if (e.key === "Enter") checkWallet(); });
 
