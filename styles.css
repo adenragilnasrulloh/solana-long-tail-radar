@@ -64,3 +64,10 @@ tbody tr:hover{background:rgba(20,241,149,.045)}
 .ok{color:var(--green)}
 footer{padding:8px clamp(16px,4vw,44px) 34px;color:var(--muted);font-size:13.5px}
 .empty{color:var(--muted);padding:14px 0}
+
+.star{background:none;border:0;color:var(--muted);font-size:19px;line-height:1;cursor:pointer;padding:2px}
+.star.on{color:var(--amber)}
+.star:hover{color:var(--amber)}
+.spark{vertical-align:middle}
+.spark.up-line polyline{stroke:var(--green)}
+.spark.down-line polyline{stroke:var(--red)}
