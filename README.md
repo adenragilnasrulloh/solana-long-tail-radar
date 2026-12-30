@@ -34,6 +34,11 @@ signature, and it never sends transactions.
   volume, market cap and anomaly score. Each row is labelled
   `coingecko_live` or `demo` so exported demo data can never be
   mistaken for live prices.
+- **Watchlist + 7-day sparklines** — star any token to keep it on your
+  own watchlist (saved only in your browser's local storage, filterable
+  via "★ My watchlist"), and every row now shows a 7-day price sparkline
+  from CoinGecko's `sparkline_in_7d` series, green when the week ends up,
+  red when it ends down. CSV export marks watchlisted rows.
 - **Graceful degradation** — if CoinGecko is unreachable or
   rate-limited, the dashboard shows clearly labelled demo data instead
   of a blank page, and tells you how to fix it (add your own API key).
@@ -44,7 +49,7 @@ All market data is fetched client-side from the CoinGecko API:
 
 | Endpoint | Used for |
 | --- | --- |
-| `GET /coins/markets?vs_currency=usd&category=solana-ecosystem&order=volume_desc&per_page=100&price_change_percentage=24h,7d` | Solana token table, stats, anomaly scores, narrative heat, movers |
+| `GET /coins/markets?vs_currency=usd&category=solana-ecosystem&order=volume_desc&per_page=100&sparkline=true&price_change_percentage=24h,7d` | Solana token table, stats, anomaly scores, narrative heat, movers |
 | `GET /search/trending` | Trending panel |
 | `GET /simple/token_price/solana?contract_addresses=…&vs_currencies=usd` | USD valuation of wallet holdings by mint address |
 
